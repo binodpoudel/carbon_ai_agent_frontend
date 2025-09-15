@@ -218,11 +218,3 @@ The frontend connects to the backend via REST API calls.
  
 ---
 
-## 🛠️ Developed by
-
-**Binod Poudel**  
-*Full Stack Developer – Focused on Frontend Build*
-
-- GitHub: [binodpoudel](https://github.com/binodpoudel)
-- LinkedIn: https://www.linkedin.com/in/binod-poudel-a547281b2/
-**_Ready to build a smarter carbon footprint platform!_**
