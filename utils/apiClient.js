@@ -4,11 +4,11 @@
   - All backend API calls should go through this file.
   - Uses the API base URL set in the environment variable (NEXT_PUBLIC_API_BASE).
   - This makes it easy to switch between local, staging, and production backends without code changes.
-  - If NEXT_PUBLIC_API_BASE is missing, a placeholder URL ("https://your-api-url.com") is used as a fallback.
-  - To connect to your real backend, set NEXT_PUBLIC_API_BASE in your `.env.local` or on your deployment platform (e.g., Vercel).
+  - If NEXT_PUBLIC_API_BASE is missing, defaults to http://localhost:8000 for safer local development.
+  - To connect to your real backend, set NEXT_PUBLIC_API_BASE in your `.env.local` or deployment environment.
 */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "https://your-api-url.com";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
 /**
  * Query the AI agent with an optional session, document, question, and chat history.
@@ -37,7 +37,6 @@ export async function queryAgent({ sessionId, documentId, query, chatHistory, me
  * @returns {Promise<Object>} API response (e.g., documentId, sessionId)
  */
 export async function uploadDocument(file) {
-  // Allow both File and FormData. If File, wrap in FormData.
   let formData;
   if (file instanceof FormData) {
     formData = file;
@@ -96,7 +95,7 @@ export async function fetchDocumentStatus(documentId) {
 }
 
 /*
-  === Notes ===
+  === Coworker Notes ===
 
   - All backend/API logic should be added here and imported wherever needed.
   - Never use hardcoded URLs or raw fetch in your components/pages.
