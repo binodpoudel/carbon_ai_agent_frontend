@@ -3,23 +3,23 @@ import {
   Box, Paper, Typography, CircularProgress, Alert, Select, MenuItem, FormControl, InputLabel, List, ListItem, ListItemText
 } from "@mui/material";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
+// Import the API function from utils/apiClient.js to keep API logic centralized
+import { fetchFactors } from "../utils/apiClient";
 
-const API_BASE = "https://your-backend-url.com";
+// No need for API_BASE here; it's handled inside apiClient.js
 
 export default function Factors() {
+  // State variables for factors list, loading spinner, error display, and filter dropdown
   const [factors, setFactors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [factorFilter, setFactorFilter] = useState("All");
 
   useEffect(() => {
-    fetch(`${API_BASE}/agent/query`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: "List my emission factors" })
-    })
-      .then(res => res.ok ? res.json() : Promise.reject("Failed to fetch factors"))
+    // Fetch emission factors from backend via centralized API client
+    fetchFactors()
       .then(resData => {
+        // If your API structure is different, adjust this line accordingly
         setFactors(resData.calculationResults || []);
         setLoading(false);
       })
@@ -29,12 +29,15 @@ export default function Factors() {
       });
   }, []);
 
+  // Extract list of factor names for the filter dropdown
   const factorsList = factors.map(f => f.name);
+
+  // Filtered data for dropdown and charts
   const filteredFactors = factorFilter === "All"
     ? factors
     : factors.filter(f => f.name === factorFilter);
 
-  // Chart data for Bar and Line
+  // Prepare chart data
   const chartData = filteredFactors.map((f, idx) => ({
     name: f.name || `Factor ${idx + 1}`,
     value: f.value ?? 0
@@ -44,11 +47,12 @@ export default function Factors() {
     <Box sx={{ minHeight: "100vh", p: 4, background: "#f5f8ef" }}>
       <Paper sx={{ p: 3, maxWidth: 900, mx: "auto" }}>
         <Typography variant="h4" sx={{ mb: 2 }}>Emission Factors</Typography>
+        {/* Show spinner, error, or content based on state */}
         {loading ? <CircularProgress /> : error ? <Alert severity="error">{error}</Alert> : factors.length === 0 ? (
           <Typography>No factors found.</Typography>
         ) : (
           <>
-            {/* Filter dropdown */}
+            {/* Filter dropdown for factors */}
             <FormControl sx={{ mt: 3, minWidth: 200 }}>
               <InputLabel>Filter by Factor</InputLabel>
               <Select
@@ -86,7 +90,7 @@ export default function Factors() {
                 </LineChart>
               </ResponsiveContainer>
             </Box>
-            {/* List */}
+            {/* List of emission factors */}
             <List>
               {filteredFactors.map((factor, idx) => (
                 <ListItem key={idx}>
@@ -103,3 +107,13 @@ export default function Factors() {
     </Box>
   );
 }
+
+/*
+  === Notes ===
+
+  - All API logic for fetching emission factors is now in utils/apiClient.js (see fetchFactors).
+  - The base API URL comes from the environment variable (NEXT_PUBLIC_API_BASE) inside apiClient.js.
+  - Do NOT use hardcoded URLs or direct fetch here.
+  - For new API endpoints, add a function in apiClient.js and import it here.
+  - This pattern makes switching backends and maintaining code much easier!
+*/

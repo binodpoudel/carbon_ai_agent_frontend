@@ -5,15 +5,16 @@ import {
 } from "@mui/material";
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
+// Import the API function from utils/apiClient.js to keep API logic centralized
+import { uploadDocument } from "../utils/apiClient";
 
-// Set your backend API base URL here
-const API_BASE = "https://your-backend-url.com";
+// No need for API_BASE here; it's handled inside apiClient.js
 
 /**
  * DocumentUpload component
  * - Drag & drop or file input
  * - Region select
- * - Calls backend on upload
+ * - Calls backend on upload (now through utils/apiClient.js)
  * - Shows response (sessionId, documentId)
  * - Notifies parent with onUploadSuccess for list refresh
  */
@@ -59,22 +60,18 @@ export default function DocumentUpload({ onUploadSuccess }) {
   // Handle region select
   const handleRegionChange = e => setRegion(e.target.value);
 
-  // Upload file to backend
+  // Upload file to backend using centralized API function
   const handleUpload = async () => {
     if (!file) { setError("No file selected"); return; }
     if (!region) { setError("Please select a region."); return; }
     setLoading(true); setResult(null); setError("");
     try {
+      // Construct form data with file and region
       const formData = new FormData();
       formData.append("file", file);
       formData.append("region", region);
-      // Call backend API endpoint
-      const res = await fetch(`${API_BASE}/documents/upload`, {
-        method: "POST",
-        body: formData
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      const data = await res.json();
+      // Call backend via centralized API client
+      const data = await uploadDocument(formData);
       setResult(data);
       setSnackbarOpen(true);
       // Notify parent to refresh document list
@@ -159,3 +156,13 @@ export default function DocumentUpload({ onUploadSuccess }) {
     </Box>
   );
 }
+
+/*
+  ===Notes ===
+
+  - All API logic for uploading documents is now in utils/apiClient.js (see uploadDocument).
+  - The base API URL is set by the environment variable (NEXT_PUBLIC_API_BASE) inside apiClient.js.
+  - Do NOT use hardcoded URLs or direct fetch here.
+  - For new upload-related endpoints, add a function in apiClient.js and import it here.
+  - This pattern makes switching backends and maintaining code much easier!
+*/

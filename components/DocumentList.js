@@ -4,8 +4,10 @@ import {
   TableHead, TableRow, CircularProgress, Alert, Typography
 } from "@mui/material";
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+// Import API functions from centralized API client
+import { fetchDocuments, fetchDocumentStatus } from "../utils/apiClient";
 
-const API_BASE = "https://your-backend-url.com";
+// No need for API_BASE here; it's managed inside apiClient.js
 
 /**
  * DocumentList component
@@ -13,18 +15,6 @@ const API_BASE = "https://your-backend-url.com";
  * - Polls /documents/{id} for status every 2.5s
  * - Accepts refreshKey prop for reload after upload
  */
-async function fetchDocuments() {
-  const res = await fetch(`${API_BASE}/documents/list`);
-  if (!res.ok) throw new Error("Failed to fetch document list");
-  return res.json();
-}
-
-async function fetchDocumentStatus(documentId) {
-  const res = await fetch(`${API_BASE}/documents/${documentId}`);
-  if (!res.ok) throw new Error("Failed to fetch document status");
-  return res.json();
-}
-
 export default function DocumentList({ refreshKey }) {
   const [documents, setDocuments] = useState([]);
   const [statuses, setStatuses] = useState({});
@@ -36,10 +26,12 @@ export default function DocumentList({ refreshKey }) {
     let didCancel = false;
     (async () => {
       try {
+        // Fetch all documents via centralized API function
         const docs = await fetchDocuments();
         if (!didCancel) {
           setDocuments(docs);
           setLoading(false);
+          // Poll for document status every 2.5 seconds
           if (pollRef.current) clearInterval(pollRef.current);
           pollRef.current = setInterval(async () => {
             const statusUpdates = {};
@@ -103,3 +95,13 @@ export default function DocumentList({ refreshKey }) {
     </Box>
   );
 }
+
+/*
+  ===Notes ===
+
+  - All API logic for fetching documents and their status is now in utils/apiClient.js.
+  - The base API URL is controlled by the environment variable (NEXT_PUBLIC_API_BASE) inside apiClient.js.
+  - Do NOT use hardcoded URLs or direct fetch here.
+  - For new document-related endpoints, add a function in apiClient.js and import it here.
+  - This pattern makes switching backends and maintaining code much easier!
+*/
