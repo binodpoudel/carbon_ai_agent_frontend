@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-
+import Image from 'next/image';
 // Set your backend API base URL here or via NEXT_PUBLIC_API_BASE in .env
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
@@ -359,7 +359,12 @@ export default function DocumentsPage() {
             <div className="mb-2 text-green-800 font-bold">{previewUrl.name}</div>
             {/* File type check for image/PDF */}
             {getFileType(previewUrl.name) === 'image' ? (
-              <img src={previewUrl.url} alt="Preview" className="max-w-full max-h-[70vh]" />
+              <Image src={previewUrl.url} alt="Preview"
+                width={600} // Set a width (px)
+                 height={400} // Set a height (px) 
+                 className="max-w-full max-h-[70vh]" 
+                 style={{ height: 'auto', width: '100%' }} // Optional, adjust as needed 
+             />
             ) : getFileType(previewUrl.name) === 'pdf' ? (
               <embed src={previewUrl.url} type="application/pdf" width="600" height="500" />
             ) : (
