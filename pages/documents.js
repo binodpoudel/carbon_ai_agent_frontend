@@ -15,7 +15,7 @@ function getCookie(name) {
 export default function DocumentsPage() {
   // UI state
   const fileInput = useRef();
-  //const [companyId, setCompanyId] = useState("");
+  const [companyId, setCompanyId] = useState("");
   const [uploading, setUploading] = useState(false);
   const [region, setRegion] = useState("us");
   const [company, setCompany] = useState("");
@@ -25,7 +25,6 @@ export default function DocumentsPage() {
   const [previewUrl, setPreviewUrl] = useState(null); // For modal preview
 
   // 1️⃣ On mount: Ensure company session/cookie exists!
-  
   useEffect(() => {
     let cid = getCookie("company_id");
     if (!cid) {
@@ -43,8 +42,6 @@ export default function DocumentsPage() {
     }
   }, []);  
 
-  
-// For frontend UI testing only (no backend) if you comment below code
   // 2️⃣ Handle file upload (from input or drag-drop)
   const handleUpload = async files => {
     setUploading(true);
@@ -323,6 +320,7 @@ export default function DocumentsPage() {
                       <div className="text-red-500">{doc.error}</div>
                     )}
                   </td>
+                  {/* Actions column: Preview, View (detail page), Delete */}
                   <td className="py-1 px-2 flex gap-2">
                     {/* Preview button only enabled if upload is completed */}
                     <button
@@ -332,6 +330,15 @@ export default function DocumentsPage() {
                     >
                       Preview
                     </button>
+                    {/* View button: Link to detail page */}
+                    <a
+                      href={`/documents/${doc.id}`}
+                      className="text-green-600 underline mr-2"
+                      target="_self"
+                      rel="noopener noreferrer"
+                    >
+                      View
+                    </a>
                     {/* Delete button */}
                     <button
                       className="text-red-600 underline"
@@ -361,10 +368,10 @@ export default function DocumentsPage() {
             {getFileType(previewUrl.name) === 'image' ? (
               <Image src={previewUrl.url} alt="Preview"
                 width={600} // Set a width (px)
-                 height={400} // Set a height (px) 
-                 className="max-w-full max-h-[70vh]" 
-                 style={{ height: 'auto', width: '100%' }} // Optional, adjust as needed 
-             />
+                height={400} // Set a height (px) 
+                className="max-w-full max-h-[70vh]" 
+                style={{ height: 'auto', width: '100%' }} // Optional, adjust as needed 
+              />
             ) : getFileType(previewUrl.name) === 'pdf' ? (
               <embed src={previewUrl.url} type="application/pdf" width="600" height="500" />
             ) : (
@@ -378,7 +385,6 @@ export default function DocumentsPage() {
     </div>
   );
 }
-
 
 /*  Below code only for Frontend UI test on local host 3000 port without any backend running!
 
