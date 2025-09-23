@@ -47,9 +47,7 @@ export default function DocumentsPage() {
     setUploading(true);
     for (const file of files) {
       const formData = new FormData();
-      formData.append("file", file); // Only append the file!
-
-      // Do NOT append region, company, country -- backend expects only file
+      formData.append("file", file); // Only send the file!
 
       // Send POST /documents/upload (cookie required)
       const res = await fetch(`${API_BASE}/documents/upload`, {
