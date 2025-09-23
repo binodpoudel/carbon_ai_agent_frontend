@@ -119,7 +119,7 @@ export default function Dashboard() {
           <BulbIcon />
         </span>
         <div className="text-green-800 text-base font-medium">
-          <span className="font-bold">AI Tip:</span> "Reducing paper usage in your workflow can lower your carbon footprint and operating costs."
+          <span className="font-bold">AI Tip:</span> &quot;Reducing paper usage in your workflow can lower your carbon footprint and operating costs.&quot;
         </div>
       </section>
     </main>
