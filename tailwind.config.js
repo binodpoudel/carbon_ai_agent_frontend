@@ -1,8 +1,9 @@
-// tailwind.config.js
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
-    "./src/**/*.{js,jsx,ts,tsx}",
+    "./pages/**/*.{js,jsx,ts,tsx}",        // <--- ADD THIS
+    "./components/**/*.{js,jsx,ts,tsx}",   // <--- ADD THIS
+    "./app/**/*.{js,jsx,ts,tsx}",          // <--- Optional, Next.js app directory support
     "./public/index.html"
   ],
   theme: {

@@ -1,91 +1,34 @@
-// App.js
-/*import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
-import CssBaseline from '@mui/material/CssBaseline';
+import React from "react";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
+import CssBaseline from "@mui/material/CssBaseline";
+import Sidebar from "../components/Sidebar";
+import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
+import "../styles/index.css"; // Tailwind/global styles
 
-// Import components
-import Navbar from './components/Navbar';
-import Login from './Login';
-import Register from './Register';
-import Home from './Home';
-import Upload from './Upload';
-import Dashboard from './Dashboard';
-import Factors from './Factors';
-import Footer from './components/Footer';
-import AIChatAgent from './components/AIChatAgent';
-
-// Create a Material UI theme
+// MUI Theme setup
 const theme = createTheme({
   palette: {
-    primary: {
-      main: '#2E7D32', // Green color matching carbon theme
-    },
-    secondary: {
-      main: '#FF5722', // Orange accent color
-    },
-    background: {
-      default: '#F5F5F5',
-    },
+    primary: { main: "#219653" },
+    background: { default: "#F6FFF6" },
   },
   typography: {
     fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
   },
 });
 
-function App() {
-  return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <BrowserRouter>
-        <div className="min-h-screen flex flex-col">
-          <Navbar />
-          <main className="flex-grow">
-            <Routes>
-              <Route path="/" element={<Home />} /> 
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/upload" element={<Upload />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/factors" element={<Factors />} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
-      </BrowserRouter>
-    </ThemeProvider>
-  );
-}
-
-export default App; */
-
-
-// _app.js
-import React from 'react';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
-import CssBaseline from '@mui/material/CssBaseline';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
-import '../styles/index.css'; // Global CSS
-
-const theme = createTheme({
-  palette: {
-    primary: { main: '#2E7D32' },
-    secondary: { main: '#FF5722' },
-    background: { default: '#F5F5F5' },
-  },
-  typography: {
-    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
-  },
-});
-
+// This file wraps all pages with sidebar/navbar/footer
 export default function MyApp({ Component, pageProps }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <div className="min-h-screen flex flex-col">
+      {/* Fixed sidebar */}
+      <Sidebar />
+      {/* Main app content pushed right by ml-64 */}
+      <div className="ml-64 min-h-screen flex flex-col bg-[#F6FFF6]">
         <Navbar />
-        <main className="flex-grow">
+        {/* The actual page content */}
+        <main className="flex-1 px-8 py-8">
           <Component {...pageProps} />
         </main>
         <Footer />

@@ -1,0 +1,227 @@
+New Task:- 
+
+Task1:- Frontend: Dashboard Upload page & Document List (skeleton)
+Description:
+
+Implement upload UI (drag & drop), region select, start upload to POST /documents/upload, show returned session\_id and document row with status polling.
+
+Acceptance Criteria:
+
+Upload UI working in dev and calls backend.
+
+Documents list shows uploaded file and polls /documents/{id} for status.
+
+Basic styling, responsive.
+
+
+Task2:- Document Detail page: Activities table + edit modal
+Description:
+
+Document detail view showing extracted activities with edit modal to correct amounts/units and trigger recalculation.
+
+Acceptance Criteria:
+
+Edits persist and call POST /activities/{id}/update and /activities/{id}/recalculate.
+
+UI shows updated calculation results within 5s.
+
+Task3:- Emissions Summary page: KPI cards + charts
+Description:
+
+Scope breakdown cards, pie/bar charts, timeline chart for multiple sessions.
+
+Acceptance Criteria:
+
+Visuals reflect values from GET /sessions/{id}/results.
+
+Charts are interactive.
+
+Task4:- Compliance & Recommendations panel UI
+Description:
+
+Implement compliance verdict card, obligations table, recommendations cards with simulate button.
+
+Acceptance Criteria:
+
+Clicking simulate shows projected CO₂ reductions and cost.
+
+Citations open document viewer to snippet/page.
+
+🧩 How it Works: Frontend ↔ Backend (Deep Dive)
+Backend APIs (from your screenshot):
+POST /company/create — Creates or retrieves a company session. Returns a company_id and sets it as a cookie.
+POST /documents/upload — Uploads the document. Must include the company_id cookie.
+GET /documents/{id} — Polls for the status of a specific uploaded document.
+Cookies:
+Your backend expects the frontend to have a company_id cookie (e.g. co-979d83bb).
+This cookie is set when you POST to /company/create.
+
+
+1️⃣ How the Flow Should Work
+On entering the app/page:
+
+Frontend checks for company_id cookie.
+If absent, call POST /company/create and save the returned cookie.
+All future requests must include the cookie (browsers do this automatically if withCredentials: true is set or if you use relative URLs on same domain).
+User uploads a file:
+
+Frontend sends POST /documents/upload with the document (and other form fields), browser automatically includes the company_id cookie.
+Backend returns a session_id for the document.
+Show uploaded document(s):
+
+Frontend displays all uploaded files and their session/status.
+For each, frontend polls GET /documents/{id} for processing status.
+
+
+🏆 KEY FRONTEND–BACKEND COLLABORATION POINTS
+Session/cookie:
+
+Frontend must always call /company/create first if no company_id cookie present.
+All further backend requests send the company_id cookie (use credentials: "include" if calling cross-origin).
+Document upload:
+
+POST /documents/upload with form data, backend returns session_id.
+Status polling:
+
+Frontend polls GET /documents/{id} every 2 seconds for each in-progress document.
+CORS:
+
+If backend and frontend are on different domains/ports, backend must support CORS and allow credentials (Access-Control-Allow-Credentials: true), and all requests must use credentials: "include".
+🔑 What Backend Must Provide
+/company/create sets a company_id cookie for the browser on POST.
+/documents/upload accepts file upload (and uses the cookie for company context).
+/documents/{id} returns status.
+Proper CORS headers (Access-Control-Allow-Origin, Access-Control-Allow-Credentials) if frontend/backend are not same-origin.
+How it looks in the UI on polling failure:
+
+
+
+
+✅ Checklist for your requirements:
+Upload UI (drag & drop): Implemented. Users can drag and drop or select files.
+Region & Country select: Implemented or placeholder in the form (you can easily add to formData if not already present).
+POST /documents/upload: Frontend POSTs to this backend endpoint.
+Show returned session_id: Each uploaded document row shows its session_id.
+Status polling: The app polls /documents/{id} and updates the status for each document.
+Error handling: If polling fails, a clear error message is shown (e.g., “Could not check status. Please try again later.”).
+Documents list: Shows all uploaded files with their status and error if applicable.
+Basic styling, responsive: You’re using Tailwind and modern markup for a responsive look.
+Working in dev: All calls work against backend in development.
+
+
+🟩 Backend–Frontend Document Upload Flow
+1. Company Session Creation (Cookie Management)
+Endpoint: POST /company/create
+Purpose:
+Ensures each user/session gets a unique company_id.
+The backend sets a cookie named company_id (e.g., co-979d83bb).
+Frontend:
+On first page load, check if the company_id cookie exists.
+If not, call POST /company/create and let the backend set the cookie.
+All future API requests will include this cookie automatically.
+2. Document Upload
+Endpoint: POST /documents/upload
+Request:
+Send a multipart/form-data with:
+file: (the document file)
+region, company, country: (optional/additional fields)
+The browser will automatically include the company_id cookie if same-origin or if credentials: "include" is set.
+Response:
+{ session_id, status } (e.g., { "session_id": "abc123", "status": "processing" })
+3. Status Polling
+Endpoint: GET /documents/{session_id}
+Purpose:
+Frontend polls this endpoint to check the processing status of the uploaded document.
+Response: { status } (e.g., "processing", "completed", or "failed")
+
+4. Frontend UI Workflow
+User drag & drops or selects a file.
+Frontend checks/creates company_id session.
+Frontend POSTs file (and fields) to /documents/upload.
+Shows returned session_id and starts polling /documents/{session_id} for status.
+Updates UI in real time, including error messages for failures.
+
+
+
+
+//////************************///////////
+
+Workflow Overview: Upload & Data Flow
+What happens when you upload a document file:
+
+When you upload a document, it is sent to the backend (POST /documents/upload).
+The backend processes the file (likely extracting data, calculating emissions, compliance, etc.).
+The backend stores results, such as emissions data, compliance status/obligations, recommendations, and reports, associated with your session or company.
+After upload and processing:
+
+The frontend polls the backend for the status of the uploaded document.
+Once processing is complete, the backend exposes endpoints (or responses) that give you:
+Emissions data (for charts/cards)
+Compliance status & obligations (for status cards/tables)
+Recommendations
+Reports (often downloadable or viewable)
+2. How Each Dashboard Section Gets Its Data
+a) Documents Section
+Shows: List of your uploaded documents, their status, maybe basic info.
+How:
+Poll /documents/{session_id} for status and metadata.
+List all uploaded files and their process state.
+b) Emissions Section (Cards + Charts)
+Shows: Key summary emission numbers (cards) and visualizations (charts).
+How:
+After document processing, fetch emissions data (likely via /sessions/{id}/results or a similar endpoint).
+Display main numbers as cards (e.g., "Total CO2").
+Render time series or breakdowns as charts (using chart libraries like Chart.js, Recharts, etc.).
+c) Compliance Section (Status + Obligations Table)
+Shows: Compliance status (e.g., "Compliant", "Non-compliant") and a detailed obligations table (what rules you must follow, deadlines, etc.).
+How:
+After upload and processing, fetch compliance info from a backend endpoint (could be in /sessions/{id}/results, or a dedicated compliance endpoint).
+Display a status card and a table with obligations, requirements, due dates, etc.
+d) Recommendations Section
+Shows: Suggestions for improvement, next steps, or actions.
+How:
+Fetch recommendations from the backend after processing. Could be in the same results endpoint or a dedicated one.
+Render as a list or cards.
+e) Report Section
+Shows: Downloadable or viewable reports (PDF, CSV, etc.) summarizing your uploaded data, emissions, compliance status, etc.
+How:
+Fetch a link to the generated report from the backend (maybe from the processing results).
+Provide a download/view button.
+3. Are All Sections Populated After Upload?
+Yes, you are mostly correct:
+
+Once you upload a document and it is processed, you should be able to fetch all the data needed to populate the Documents, Emissions, Compliance, Recommendations, and Report sections.
+The frontend makes API calls to the appropriate endpoints (using the session or document ID) to get the latest data for each section.
+4. Typical Data Fetching Flow (Frontend Pseudocode)
+js
+// After document upload and processing complete:
+const emissions = await fetch(`/sessions/${session_id}/results`).then(r => r.json());
+const compliance = emissions.compliance; // or fetch from another endpoint
+const recommendations = emissions.recommendations; // or another endpoint
+const reportLink = emissions.report_url; // or another endpoint
+
+// Use this data to render all sections!
+5. Summary Table
+Section	How Data Is Fetched/Populated
+Documents	Upload list, status from /documents/{id}
+Emissions	Fetch results/charts from /sessions/{id}/results
+Compliance	Fetched with emissions or separate endpoint
+Recommendations	Fetched with emissions or separate endpoint
+Report	Fetched as a URL/file from results or endpoint
+6. Recommendation
+Check your backend OpenAPI docs for the exact endpoint responses for /documents/upload and /sessions/{id}/results.
+After upload and processing is complete, the frontend should make one or more API requests to fetch all needed data for the dashboard sections.
+If you want a code example for fetching and displaying any particular section, let me know!
+
+
+### How it Works #######
+User clicks "Download PDF" or "Download Excel" on /reports
+Frontend calls /api/reports/download?type=pdf
+API route proxies request to backend (http://localhost:8000/reports/download?type=pdf)
+File is streamed back to the browser and downloaded
+Summary:
+
+The API code goes in pages/api/reports/download.js
+The download button code goes in pages/reports.js
+The backend URL must be in .env.local as _API_URL
+Restart your dev server after changes
