@@ -1,55 +1,37 @@
 import React, { useEffect, useState, useRef } from "react";
-import Image from 'next/image';
-// Set your backend API base URL here or via NEXT_PUBLIC_API_BASE in .env
+import Image from "next/image";
+
+//Backend API base URL here or via NEXT_PUBLIC_API_BASE in .env
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
-/**
- * Helper: Get a named cookie's value from document.cookie
- */
-function getCookie(name) {
-  if (typeof document === "undefined") return "";
-  const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-  return v ? v.pop() : "";
-}
-
 export default function DocumentsPage() {
-  // UI state
+  // -------------------- STATE HOOKS --------------------
   const fileInput = useRef();
-  const [companyId, setCompanyId] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [region, setRegion] = useState("us");
-  const [company, setCompany] = useState("");
-  const [country, setCountry] = useState("");
-  const [documents, setDocuments] = useState([]); // Each: { name, id, status, error }
+  const [documents, setDocuments] = useState([]);
   const [polling, setPolling] = useState({});
-  const [previewUrl, setPreviewUrl] = useState(null); // For modal preview
+  const [previewUrl, setPreviewUrl] = useState(null);
 
-  // 1️⃣ On mount: Ensure company session/cookie exists!
-  useEffect(() => {
-    let cid = getCookie("company_id");
-    if (!cid) {
-      // Ask backend to create a company session and set cookie
-      fetch(`${API_BASE}/company/create`, {
-        method: "POST",
-        credentials: "include",
-      })
-        .then(res => res.json())
-        .then(data => {
-          setCompanyId(data.company_id);
-        });
-    } else {
-      setCompanyId(cid);
-    }
-  }, []);  
+  // Optional metadata fields for upload (region, industry, tags)
+  const [region, setRegion] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [tags, setTags] = useState([]);
+  const [tagInput, setTagInput] = useState(""); // for tag entry
 
-  // 2️⃣ Handle file upload (from input or drag-drop)
+  // -------------------- HANDLE FILE UPLOAD --------------------
+  // Only sends file (required), region (optional), industry (optional), tags[] (optional) in FormData
   const handleUpload = async files => {
     setUploading(true);
     for (const file of files) {
       const formData = new FormData();
-      formData.append("file", file); // Only send the file!
+      formData.append("file", file);
 
-      // Send POST /documents/upload (cookie required)
+      // Add new optional fields if filled
+      if (region) formData.append("region", region);
+      if (industry) formData.append("industry", industry);
+      tags.forEach(tag => formData.append("tags", tag));
+
+      // Send POST /documents/upload (backend handles session/cookie)
       const res = await fetch(`${API_BASE}/documents/upload`, {
         method: "POST",
         body: formData,
@@ -84,10 +66,9 @@ export default function DocumentsPage() {
     setUploading(false);
   };
 
-  // 3️⃣ Poll for document status, with error handling
+  // -------------------- POLL FOR DOCUMENT STATUS --------------------
   useEffect(() => {
     documents.forEach(doc => {
-      // Only poll if not complete/failed and not already polling
       if (
         doc.id &&
         !["completed", "failed"].includes(doc.status) &&
@@ -125,7 +106,6 @@ export default function DocumentsPage() {
             }
           } catch (err) {
             attempts++;
-            // After 5 failures, mark as failed
             if (attempts >= 5) {
               setDocuments(docs =>
                 docs.map(d =>
@@ -133,8 +113,7 @@ export default function DocumentsPage() {
                     ? {
                         ...d,
                         status: "failed",
-                        error:
-                          "Could not check status. Please try again later.",
+                        error: "Could not check status. Please try again later.",
                         pollAttempts: attempts,
                       }
                     : d
@@ -152,14 +131,13 @@ export default function DocumentsPage() {
         setPolling(p => ({ ...p, [doc.id]: intervalId }));
       }
     });
-    // Cleanup: stop all polling intervals on unmount
     return () => {
       Object.values(polling).forEach(clearInterval);
     };
     // eslint-disable-next-line
   }, [documents]);
 
-  // 4️⃣ Prevent drag-and-drop from opening files in browser
+  // -------------------- PREVENT BROWSER FILE DROP --------------------
   useEffect(() => {
     const prevent = e => { e.preventDefault(); e.stopPropagation(); };
     window.addEventListener("dragover", prevent);
@@ -170,22 +148,20 @@ export default function DocumentsPage() {
     };
   }, []);
 
-  // 5️⃣ Handle drag-drop and file selection
+  // -------------------- HANDLE DRAG DROP & FILE SELECTION --------------------
   const handleDrop = e => {
     e.preventDefault();
     handleUpload(e.dataTransfer.files);
   };
 
-  // 6️⃣ Handle document preview (images, PDF, etc.)
+  // -------------------- HANDLE DOCUMENT PREVIEW --------------------
   const handlePreview = (id, name) => {
-    // Backend must serve files at /documents/download/:id
     const url = `${API_BASE}/documents/download/${id}`;
     setPreviewUrl({ url, name });
   };
-
   const closePreview = () => setPreviewUrl(null);
 
-  // 7️⃣ Handle document delete
+  // -------------------- HANDLE DOCUMENT DELETE --------------------
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this document?')) return;
     const res = await fetch(`${API_BASE}/documents/${id}`, {
@@ -199,7 +175,7 @@ export default function DocumentsPage() {
     }
   };
 
-  // 8️⃣ File type check for preview
+  // -------------------- UTILITY: FILE TYPE CHECK FOR PREVIEW MODAL --------------------
   const getFileType = (filename) => {
     if (!filename) return '';
     const ext = filename.split('.').pop().toLowerCase();
@@ -208,47 +184,70 @@ export default function DocumentsPage() {
     return 'other';
   };
 
+  // -------------------- RENDER --------------------
   return (
     <div className="w-full min-h-screen bg-[#F6FFF6]">
       <div className="max-w-2xl mx-auto bg-white shadow p-6 rounded my-10">
         <h2 className="text-2xl font-bold mb-4 text-green-800">
           Upload Document
         </h2>
-        {/* Company meta fields */}
+
+        {/* Optional Metadata Fields (region, industry, tags) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div>
-            <label className="block font-medium text-green-900 mb-1">Region</label>
-            <select
+            <label className="block font-medium text-green-900 mb-1">
+              Region (optional)
+            </label>
+            <input
               className="border border-green-300 rounded px-2 py-1 w-full"
               value={region}
               onChange={e => setRegion(e.target.value)}
-            >
-              <option value="us">US</option>
-              <option value="eu">EU</option>
-              <option value="apac">APAC</option>
-            </select>
-          </div>
-          <div>
-            <label className="block font-medium text-green-900 mb-1">Company</label>
-            <input
-              type="text"
-              className="border border-green-300 rounded px-2 py-1 w-full"
-              value={company}
-              onChange={e => setCompany(e.target.value)}
-              placeholder="Company name"
+              placeholder="Region"
             />
           </div>
           <div>
-            <label className="block font-medium text-green-900 mb-1">Country</label>
+            <label className="block font-medium text-green-900 mb-1">
+              Industry (optional)
+            </label>
             <input
-              type="text"
               className="border border-green-300 rounded px-2 py-1 w-full"
-              value={country}
-              onChange={e => setCountry(e.target.value)}
-              placeholder="Country"
+              value={industry}
+              onChange={e => setIndustry(e.target.value)}
+              placeholder="Industry"
             />
+          </div>
+          <div>
+            <label className="block font-medium text-green-900 mb-1">
+              Tags (optional)
+            </label>
+            <div className="flex flex-wrap gap-1">
+              {tags.map((tag, idx) => (
+                <span key={idx} className="bg-green-200 text-green-800 px-2 py-0.5 rounded">
+                  {tag}
+                  <button
+                    className="ml-1 text-red-600"
+                    onClick={() => setTags(tags.filter((_, i) => i !== idx))}
+                    type="button"
+                  >×</button>
+                </span>
+              ))}
+              <input
+                className="border border-green-300 rounded px-2 py-1 w-24"
+                value={tagInput}
+                onChange={e => setTagInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && tagInput.trim()) {
+                    setTags([...tags, tagInput.trim()]);
+                    setTagInput("");
+                    e.preventDefault();
+                  }
+                }}
+                placeholder="Add tag"
+              />
+            </div>
           </div>
         </div>
+
         {/* Drag & drop area and file input */}
         <div
           className={`border-2 border-dashed border-green-300 rounded-lg p-8 mb-4 text-center cursor-pointer transition ${uploading ? "opacity-60" : "hover:bg-green-50"}`}
@@ -275,81 +274,81 @@ export default function DocumentsPage() {
         </h3>
         {/* Document table */}
         <div className="overflow-x-auto">
-        <table className="w-full bg-green-50 rounded">
-          <thead>
-            <tr>
-              <th className="py-1 px-2 text-left">File Name</th>
-              <th className="py-1 px-2 text-left">Session ID</th>
-              <th className="py-1 px-2 text-left">Status</th>
-              <th className="py-1 px-2 text-left">Error</th>
-              <th className="py-1 px-2 text-left">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {documents.length === 0 ? (
+          <table className="w-full bg-green-50 rounded">
+            <thead>
               <tr>
-                <td colSpan={5} className="text-center py-3 text-gray-400">
-                  No uploads yet.
-                </td>
+                <th className="py-1 px-2 text-left">File Name</th>
+                <th className="py-1 px-2 text-left">Session ID</th>
+                <th className="py-1 px-2 text-left">Status</th>
+                <th className="py-1 px-2 text-left">Error</th>
+                <th className="py-1 px-2 text-left">Actions</th>
               </tr>
-            ) : (
-              documents.map(doc => (
-                <tr key={doc.id}>
-                  <td className="py-1 px-2">{doc.name}</td>
-                  <td className="py-1 px-2">{doc.id}</td>
-                  <td className="py-1 px-2 capitalize">
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-bold
-                      ${doc.status === "completed"
-                        ? "bg-green-100 text-green-700"
-                        : doc.status === "processing"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : doc.status === "failed"
-                        ? "bg-red-100 text-red-700"
-                        : "bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      {doc.status}
-                    </span>
-                  </td>
-                  <td className="py-1 px-2">
-                    {doc.error && (
-                      <div className="text-red-500">{doc.error}</div>
-                    )}
-                  </td>
-                  {/* Actions column: Preview, View (detail page), Delete */}
-                  <td className="py-1 px-2 flex gap-2">
-                    {/* Preview button only enabled if upload is completed */}
-                    <button
-                      className="text-blue-600 underline mr-2 disabled:opacity-50"
-                      onClick={() => handlePreview(doc.id, doc.name)}
-                      disabled={doc.status !== "completed"}
-                    >
-                      Preview
-                    </button>
-                    {/* View button: Link to detail page */}
-                    <a
-                      href={`/documents/${doc.id}`}
-                      className="text-green-600 underline mr-2"
-                      target="_self"
-                      rel="noopener noreferrer"
-                    >
-                      View
-                    </a>
-                    {/* Delete button */}
-                    <button
-                      className="text-red-600 underline"
-                      onClick={() => handleDelete(doc.id)}
-                      disabled={doc.status !== "completed"}
-                    >
-                      Delete
-                    </button>
+            </thead>
+            <tbody>
+              {documents.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-3 text-gray-400">
+                    No uploads yet.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                documents.map(doc => (
+                  <tr key={doc.id}>
+                    <td className="py-1 px-2">{doc.name}</td>
+                    <td className="py-1 px-2">{doc.id}</td>
+                    <td className="py-1 px-2 capitalize">
+                      <span
+                        className={`px-2 py-1 rounded text-xs font-bold
+                        ${doc.status === "completed"
+                          ? "bg-green-100 text-green-700"
+                          : doc.status === "processing"
+                          ? "bg-yellow-100 text-yellow-700"
+                          : doc.status === "failed"
+                          ? "bg-red-100 text-red-700"
+                          : "bg-gray-100 text-gray-700"
+                        }`}
+                      >
+                        {doc.status}
+                      </span>
+                    </td>
+                    <td className="py-1 px-2">
+                      {doc.error && (
+                        <div className="text-red-500">{doc.error}</div>
+                      )}
+                    </td>
+                    {/* Actions column: Preview, View (detail page), Delete */}
+                    <td className="py-1 px-2 flex gap-2">
+                      {/* Preview button only enabled if upload is completed */}
+                      <button
+                        className="text-blue-600 underline mr-2 disabled:opacity-50"
+                        onClick={() => handlePreview(doc.id, doc.name)}
+                        disabled={doc.status !== "completed"}
+                      >
+                        Preview
+                      </button>
+                      {/* View button: Link to detail page */}
+                      <a
+                        href={`/documents/${doc.id}`}
+                        className="text-green-600 underline mr-2"
+                        target="_self"
+                        rel="noopener noreferrer"
+                      >
+                        View
+                      </a>
+                      {/* Delete button */}
+                      <button
+                        className="text-red-600 underline"
+                        onClick={() => handleDelete(doc.id)}
+                        disabled={doc.status !== "completed"}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
       {/* Preview Modal */}
@@ -366,7 +365,7 @@ export default function DocumentsPage() {
               <Image src={previewUrl.url} alt="Preview"
                 width={600}
                 height={400}
-                className="max-w-full max-h-[70vh]" 
+                className="max-w-full max-h-[70vh]"
                 style={{ height: 'auto', width: '100%' }}
               />
             ) : getFileType(previewUrl.name) === 'pdf' ? (
@@ -382,3 +381,4 @@ export default function DocumentsPage() {
     </div>
   );
 }
+

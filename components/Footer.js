@@ -1,14 +1,15 @@
 import React from "react";
-import { FaLeaf } from "react-icons/fa";
-
+// A modern, responsive Footer component.
 export default function Footer() {
   return (
     <footer className="w-full bg-gradient-to-r from-[#207b2b] to-[#2e8b57] text-white px-4 py-6 md:px-10 md:py-5 font-semibold text-base md:text-lg flex flex-col md:flex-row items-center md:justify-between gap-4 md:gap-0">
       {/* Left: Logo + App Name */}
-      <div className="flex items-center gap-3">
-        <FaLeaf size={28} className="text-white" />
-        <span className="text-xl font-extrabold tracking-wide">Carbon Agents</span>
-      </div>
+      <div className="flex items-center gap-2">
+          <span className="text-2xl" aria-label="leaf" role="img">🌿</span>
+          <span className="text-2xl font-bold text-white tracking-wide">
+            Carbon Agents AI
+          </span>
+        </div>
       
       {/* Center: Tagline */}
       <div className="text-green-100 text-sm md:text-base text-center md:text-left opacity-90">
