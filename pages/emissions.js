@@ -1,16 +1,36 @@
 import React, { useEffect, useState } from "react";
 
+// Use backend API base from env or default to localhost:8000
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
+
 export default function EmissionsPage() {
   // Emissions data from backend
   const [summary, setSummary] = useState(null);
   const [chartData, setChartData] = useState(null);
 
   useEffect(() => {
-    // FRONTEND should fetch from backend API here
-    // Backend should expose e.g. /api/emissions/summary and /api/emissions/chart
-    // Example:
-    fetch("/api/emissions/summary").then(r=>r.json()).then(setSummary);
-    fetch("/api/emissions/chart").then(r=>r.json()).then(setChartData);
+    // FIX: Fetch from backend API, not frontend API routes
+    fetch(`${API_BASE}/emissions/summary`)
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to fetch summary");
+        return r.json();
+      })
+      .then(setSummary)
+      .catch((err) => {
+        console.error("Error fetching emissions summary:", err);
+        setSummary(null);
+      });
+
+    fetch(`${API_BASE}/emissions/chart`)
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to fetch chart");
+        return r.json();
+      })
+      .then(setChartData)
+      .catch((err) => {
+        console.error("Error fetching emissions chart:", err);
+        setChartData(null);
+      });
   }, []);
 
   return (
@@ -51,3 +71,10 @@ export default function EmissionsPage() {
     </div>
   );
 }
+
+/*
+Summary of fixes:
+- Fetches data from backend API, not frontend API routes
+- Uses API_BASE env for robust configuration
+- Adds error handling to avoid crashes and show meaningful errors in console
+*/

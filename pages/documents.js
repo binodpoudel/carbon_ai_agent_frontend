@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 
-//Backend API base URL here or via NEXT_PUBLIC_API_BASE in .env
+// Backend API base URL here or via NEXT_PUBLIC_API_BASE in .env
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
 export default function DocumentsPage() {
@@ -11,41 +11,44 @@ export default function DocumentsPage() {
   const [documents, setDocuments] = useState([]);
   const [polling, setPolling] = useState({});
   const [previewUrl, setPreviewUrl] = useState(null);
-
-  // Optional metadata fields for upload (region, industry, tags)
+  const [previewError, setPreviewError] = useState("");
   const [region, setRegion] = useState("");
   const [industry, setIndustry] = useState("");
   const [tags, setTags] = useState([]);
-  const [tagInput, setTagInput] = useState(""); // for tag entry
+  const [tagInput, setTagInput] = useState("");
+  const allowedExtensions = ['pdf', 'png', 'jpg', 'jpeg'];
 
   // -------------------- HANDLE FILE UPLOAD --------------------
-  // Only sends file (required), region (optional), industry (optional), tags[] (optional) in FormData
   const handleUpload = async files => {
+    const filesArr = Array.from(files);
+    for (const file of filesArr) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!allowedExtensions.includes(ext)) {
+        alert(
+          `File "${file.name}" is not an allowed format. Only PDF, PNG, JPG/JPEG files are accepted.`
+        );
+        return;
+      }
+    }
+
     setUploading(true);
-    for (const file of files) {
+    for (const file of filesArr) {
       const formData = new FormData();
       formData.append("file", file);
-
-      // Add new optional fields if filled
       if (region) formData.append("region", region);
       if (industry) formData.append("industry", industry);
       tags.forEach(tag => formData.append("tags", tag));
-
-      // Send POST /documents/upload (backend handles session/cookie)
       const res = await fetch(`${API_BASE}/documents/upload`, {
         method: "POST",
         body: formData,
         credentials: "include",
       });
       if (res.ok) {
-        const data = await res.json();
-        // Add file to docs list, start polling for status
+        const doc = await res.json();
         setDocuments(docs => [
           ...docs,
           {
-            name: file.name,
-            id: data.session_id,
-            status: data.status || "processing",
+            ...doc,
             error: null,
             pollAttempts: 0,
           },
@@ -134,7 +137,6 @@ export default function DocumentsPage() {
     return () => {
       Object.values(polling).forEach(clearInterval);
     };
-    // eslint-disable-next-line
   }, [documents]);
 
   // -------------------- PREVENT BROWSER FILE DROP --------------------
@@ -155,33 +157,28 @@ export default function DocumentsPage() {
   };
 
   // -------------------- HANDLE DOCUMENT PREVIEW --------------------
-  const handlePreview = (id, name) => {
+  const handlePreview = async (id, name) => {
+    setPreviewError("");
     const url = `${API_BASE}/documents/download/${id}`;
-    setPreviewUrl({ url, name });
-  };
-  const closePreview = () => setPreviewUrl(null);
-
-  // -------------------- HANDLE DOCUMENT DELETE --------------------
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this document?')) return;
-    const res = await fetch(`${API_BASE}/documents/${id}`, {
-      method: "DELETE",
-      credentials: "include"
-    });
-    if (res.ok) {
-      setDocuments(docs => docs.filter(doc => doc.id !== id));
-    } else {
-      alert('Failed to delete document.');
+    try {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Preview unavailable");
+      const contentType = res.headers.get("content-type");
+      if (
+        !contentType ||
+        (!contentType.startsWith("image/") && contentType !== "application/pdf")
+      ) {
+        throw new Error("Unsupported file type for preview.");
+      }
+      setPreviewUrl({ url, name, type: contentType });
+    } catch (error) {
+      setPreviewError(error.message);
+      setPreviewUrl(null);
     }
   };
-
-  // -------------------- UTILITY: FILE TYPE CHECK FOR PREVIEW MODAL --------------------
-  const getFileType = (filename) => {
-    if (!filename) return '';
-    const ext = filename.split('.').pop().toLowerCase();
-    if (["jpg", "jpeg", "png", "gif", "bmp", "webp"].includes(ext)) return 'image';
-    if (["pdf"].includes(ext)) return 'pdf';
-    return 'other';
+  const closePreview = () => {
+    setPreviewUrl(null);
+    setPreviewError("");
   };
 
   // -------------------- RENDER --------------------
@@ -261,6 +258,7 @@ export default function DocumentsPage() {
             className="hidden"
             onChange={e => handleUpload(e.target.files)}
             disabled={uploading}
+            multiple
           />
           <span className="text-green-700 font-medium">
             {uploading
@@ -272,22 +270,20 @@ export default function DocumentsPage() {
         <h3 className="text-lg font-semibold mb-2 text-green-900">
           Your Uploaded Documents
         </h3>
-        {/* Document table */}
+        {/* Document table - SIMPLIFIED: Only File Name, Document ID, Status */}
         <div className="overflow-x-auto">
           <table className="w-full bg-green-50 rounded">
             <thead>
               <tr>
                 <th className="py-1 px-2 text-left">File Name</th>
-                <th className="py-1 px-2 text-left">Session ID</th>
+                <th className="py-1 px-2 text-left">Document ID</th>
                 <th className="py-1 px-2 text-left">Status</th>
-                <th className="py-1 px-2 text-left">Error</th>
-                <th className="py-1 px-2 text-left">Actions</th>
               </tr>
             </thead>
             <tbody>
               {documents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-center py-3 text-gray-400">
+                  <td colSpan={3} className="text-center py-3 text-gray-400">
                     No uploads yet.
                   </td>
                 </tr>
@@ -299,50 +295,17 @@ export default function DocumentsPage() {
                     <td className="py-1 px-2 capitalize">
                       <span
                         className={`px-2 py-1 rounded text-xs font-bold
-                        ${doc.status === "completed"
-                          ? "bg-green-100 text-green-700"
-                          : doc.status === "processing"
-                          ? "bg-yellow-100 text-yellow-700"
-                          : doc.status === "failed"
-                          ? "bg-red-100 text-red-700"
-                          : "bg-gray-100 text-gray-700"
-                        }`}
+                          ${doc.status === "completed"
+                            ? "bg-green-100 text-green-700"
+                            : doc.status === "processing"
+                            ? "bg-yellow-100 text-yellow-700"
+                            : doc.status === "failed"
+                            ? "bg-red-100 text-red-700"
+                            : "bg-gray-100 text-gray-700"
+                          }`}
                       >
                         {doc.status}
                       </span>
-                    </td>
-                    <td className="py-1 px-2">
-                      {doc.error && (
-                        <div className="text-red-500">{doc.error}</div>
-                      )}
-                    </td>
-                    {/* Actions column: Preview, View (detail page), Delete */}
-                    <td className="py-1 px-2 flex gap-2">
-                      {/* Preview button only enabled if upload is completed */}
-                      <button
-                        className="text-blue-600 underline mr-2 disabled:opacity-50"
-                        onClick={() => handlePreview(doc.id, doc.name)}
-                        disabled={doc.status !== "completed"}
-                      >
-                        Preview
-                      </button>
-                      {/* View button: Link to detail page */}
-                      <a
-                        href={`/documents/${doc.id}`}
-                        className="text-green-600 underline mr-2"
-                        target="_self"
-                        rel="noopener noreferrer"
-                      >
-                        View
-                      </a>
-                      {/* Delete button */}
-                      <button
-                        className="text-red-600 underline"
-                        onClick={() => handleDelete(doc.id)}
-                        disabled={doc.status !== "completed"}
-                      >
-                        Delete
-                      </button>
                     </td>
                   </tr>
                 ))
@@ -351,29 +314,33 @@ export default function DocumentsPage() {
           </table>
         </div>
       </div>
-      {/* Preview Modal */}
-      {previewUrl && (
+
+      {/* Preview Modal remains in the code for future features! */}
+      {(previewUrl || previewError) && (
         <div
           className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50"
           onClick={closePreview}
         >
           <div className="bg-white rounded-lg p-4 max-w-2xl max-h-[80vh] overflow-auto relative" onClick={e => e.stopPropagation()}>
             <button className="absolute top-2 right-2 text-xl hover:text-red-500" onClick={closePreview}>×</button>
-            <div className="mb-2 text-green-800 font-bold">{previewUrl.name}</div>
-            {/* File type check for image/PDF */}
-            {getFileType(previewUrl.name) === 'image' ? (
-              <Image src={previewUrl.url} alt="Preview"
-                width={600}
-                height={400}
-                className="max-w-full max-h-[70vh]"
-                style={{ height: 'auto', width: '100%' }}
-              />
-            ) : getFileType(previewUrl.name) === 'pdf' ? (
-              <embed src={previewUrl.url} type="application/pdf" width="600" height="500" />
-            ) : (
-              <a href={previewUrl.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
-                Open file in new tab
-              </a>
+            {previewError ? (
+              <div className="text-red-500 font-bold mb-2">{previewError}</div>
+            ) : previewUrl && (
+              <>
+                <div className="mb-2 text-green-800 font-bold">{previewUrl.name}</div>
+                {previewUrl.type.startsWith("image/") ? (
+                  <img src={previewUrl.url} alt="Preview"
+                    className="max-w-full max-h-[70vh]"
+                    style={{ height: 'auto', width: '100%' }}
+                  />
+                ) : previewUrl.type === "application/pdf" ? (
+                  <embed src={previewUrl.url} type="application/pdf" width="600" height="500" />
+                ) : (
+                  <a href={previewUrl.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
+                    Open file in new tab
+                  </a>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -382,3 +349,14 @@ export default function DocumentsPage() {
   );
 }
 
+/*
+Summary of changes and fixes in this file:
+
+- Only allowed upload of PDF, PNG, JPG/JPEG files (extension check in handleUpload)
+- Used backend response directly for document state after upload
+- Polls document status and updates UI accordingly
+- Simplified "Your Uploaded Documents" table to only show File Name, Document ID, and Status
+- Removed delete button and delete function per requirements
+- Preview modal and related logic kept for future features
+- All other metadata fields and upload logic preserved
+*/
