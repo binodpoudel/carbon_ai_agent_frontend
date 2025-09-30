@@ -25,7 +25,7 @@ export default function DocumentsPage() {
         });
         if (!res.ok) return;
         const data = await res.json();
-        setDocuments(data);
+        setDocuments(data.documents);
       } catch (err) {
         console.error(err);
       }
