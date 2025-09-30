@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useRef } from "react";
-import Image from "next/image";
 
 // Backend API base URL here or via NEXT_PUBLIC_API_BASE in .env
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
@@ -9,20 +8,38 @@ export default function DocumentsPage() {
   const fileInput = useRef();
   const [uploading, setUploading] = useState(false);
   const [documents, setDocuments] = useState([]);
-  const [polling, setPolling] = useState({});
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewError, setPreviewError] = useState("");
   const [region, setRegion] = useState("");
   const [industry, setIndustry] = useState("");
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState("");
-  const allowedExtensions = ['pdf', 'png', 'jpg', 'jpeg'];
+  const allowedExtensions = ["pdf", "png", "jpg", "jpeg"];
+
+  // -------------------- FETCH PERSISTED DOCUMENTS ON INITIAL MOUNT --------------------
+  useEffect(() => {
+    const loadDocs = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/documents/list_documents`, {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        setDocuments(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadDocs();
+  }, []);
+
+
 
   // -------------------- HANDLE FILE UPLOAD --------------------
   const handleUpload = async files => {
     const filesArr = Array.from(files);
     for (const file of filesArr) {
-      const ext = file.name.split('.').pop().toLowerCase();
+      const ext = file.name.split(".").pop().toLowerCase();
       if (!allowedExtensions.includes(ext)) {
         alert(
           `File "${file.name}" is not an allowed format. Only PDF, PNG, JPG/JPEG files are accepted.`
@@ -38,29 +55,40 @@ export default function DocumentsPage() {
       if (region) formData.append("region", region);
       if (industry) formData.append("industry", industry);
       tags.forEach(tag => formData.append("tags", tag));
-      const res = await fetch(`${API_BASE}/documents/upload`, {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
-      if (res.ok) {
-        const doc = await res.json();
+
+      try {
+        const res = await fetch(`${API_BASE}/documents/upload`, {
+          method: "POST",
+          body: formData,
+          credentials: "include",
+        });
+
+        if (res.ok) {
+          const doc = await res.json();
+          setDocuments(docs => [
+            ...docs,
+            { ...doc, error: null, pollAttempts: 0 },
+          ]);
+        } else {
+          setDocuments(docs => [
+            ...docs,
+            {
+              filename: file.name,
+              document_id: "-",
+              status: "failed",
+              error: "Upload failed",
+              pollAttempts: 0,
+            },
+          ]);
+        }
+      } catch (err) {
         setDocuments(docs => [
           ...docs,
           {
-            ...doc,
-            error: null,
-            pollAttempts: 0,
-          },
-        ]);
-      } else {
-        setDocuments(docs => [
-          ...docs,
-          {
-            name: file.name,
-            id: "-",
+            filename: file.name,
+            document_id: "-",
             status: "failed",
-            error: "Upload failed",
+            error: err.message,
             pollAttempts: 0,
           },
         ]);
@@ -69,79 +97,12 @@ export default function DocumentsPage() {
     setUploading(false);
   };
 
-  // -------------------- POLL FOR DOCUMENT STATUS --------------------
-  useEffect(() => {
-    documents.forEach(doc => {
-      if (
-        doc.id &&
-        !["completed", "failed"].includes(doc.status) &&
-        !polling[doc.id]
-      ) {
-        let attempts = 0;
-        const intervalId = setInterval(async () => {
-          try {
-            const res = await fetch(`${API_BASE}/documents/${doc.id}`, {
-              method: "GET",
-              credentials: "include",
-            });
-            attempts++;
-            if (!res.ok) throw new Error("Status check failed");
-            const data = await res.json();
-            setDocuments(docs =>
-              docs.map(d =>
-                d.id === doc.id
-                  ? {
-                      ...d,
-                      status: data.status,
-                      error: null,
-                      pollAttempts: attempts,
-                    }
-                  : d
-              )
-            );
-            if (["completed", "failed"].includes(data.status)) {
-              clearInterval(intervalId);
-              setPolling(p => {
-                const copy = { ...p };
-                delete copy[doc.id];
-                return copy;
-              });
-            }
-          } catch (err) {
-            attempts++;
-            if (attempts >= 5) {
-              setDocuments(docs =>
-                docs.map(d =>
-                  d.id === doc.id
-                    ? {
-                        ...d,
-                        status: "failed",
-                        error: "Could not check status. Please try again later.",
-                        pollAttempts: attempts,
-                      }
-                    : d
-                )
-              );
-              clearInterval(intervalId);
-              setPolling(p => {
-                const copy = { ...p };
-                delete copy[doc.id];
-                return copy;
-              });
-            }
-          }
-        }, 2000);
-        setPolling(p => ({ ...p, [doc.id]: intervalId }));
-      }
-    });
-    return () => {
-      Object.values(polling).forEach(clearInterval);
-    };
-  }, [documents]);
-
   // -------------------- PREVENT BROWSER FILE DROP --------------------
   useEffect(() => {
-    const prevent = e => { e.preventDefault(); e.stopPropagation(); };
+    const prevent = e => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener("dragover", prevent);
     window.addEventListener("drop", prevent);
     return () => {
@@ -157,9 +118,9 @@ export default function DocumentsPage() {
   };
 
   // -------------------- HANDLE DOCUMENT PREVIEW --------------------
-  const handlePreview = async (id, name) => {
+  const handlePreview = async (document_id, filename) => {
     setPreviewError("");
-    const url = `${API_BASE}/documents/download/${id}`;
+    const url = `${API_BASE}/documents/download/${document_id}`;
     try {
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Preview unavailable");
@@ -170,7 +131,7 @@ export default function DocumentsPage() {
       ) {
         throw new Error("Unsupported file type for preview.");
       }
-      setPreviewUrl({ url, name, type: contentType });
+      setPreviewUrl({ url, name: filename, type: contentType });
     } catch (error) {
       setPreviewError(error.message);
       setPreviewUrl(null);
@@ -189,7 +150,7 @@ export default function DocumentsPage() {
           Upload Document
         </h2>
 
-        {/* Optional Metadata Fields (region, industry, tags) */}
+        {/* Optional Metadata Fields */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div>
             <label className="block font-medium text-green-900 mb-1">
@@ -219,13 +180,20 @@ export default function DocumentsPage() {
             </label>
             <div className="flex flex-wrap gap-1">
               {tags.map((tag, idx) => (
-                <span key={idx} className="bg-green-200 text-green-800 px-2 py-0.5 rounded">
+                <span
+                  key={idx}
+                  className="bg-green-200 text-green-800 px-2 py-0.5 rounded"
+                >
                   {tag}
                   <button
                     className="ml-1 text-red-600"
-                    onClick={() => setTags(tags.filter((_, i) => i !== idx))}
+                    onClick={() =>
+                      setTags(tags.filter((_, i) => i !== idx))
+                    }
                     type="button"
-                  >×</button>
+                  >
+                    ×
+                  </button>
                 </span>
               ))}
               <input
@@ -247,7 +215,9 @@ export default function DocumentsPage() {
 
         {/* Drag & drop area and file input */}
         <div
-          className={`border-2 border-dashed border-green-300 rounded-lg p-8 mb-4 text-center cursor-pointer transition ${uploading ? "opacity-60" : "hover:bg-green-50"}`}
+          className={`border-2 border-dashed border-green-300 rounded-lg p-8 mb-4 text-center cursor-pointer transition ${
+            uploading ? "opacity-60" : "hover:bg-green-50"
+          }`}
           onClick={() => !uploading && fileInput.current.click()}
           onDragOver={e => e.preventDefault()}
           onDrop={handleDrop}
@@ -261,16 +231,14 @@ export default function DocumentsPage() {
             multiple
           />
           <span className="text-green-700 font-medium">
-            {uploading
-              ? "Uploading..."
-              : "Drag & drop file, or click to select"}
+            {uploading ? "Uploading..." : "Drag & drop file, or click to select"}
           </span>
         </div>
 
+        {/* Uploaded documents table */}
         <h3 className="text-lg font-semibold mb-2 text-green-900">
           Your Uploaded Documents
         </h3>
-        {/* Document table - SIMPLIFIED: Only File Name, Document ID, Status */}
         <div className="overflow-x-auto">
           <table className="w-full bg-green-50 rounded">
             <thead>
@@ -289,19 +257,20 @@ export default function DocumentsPage() {
                 </tr>
               ) : (
                 documents.map(doc => (
-                  <tr key={doc.id}>
-                    <td className="py-1 px-2">{doc.name}</td>
-                    <td className="py-1 px-2">{doc.id}</td>
+                  <tr key={doc.document_id}>
+                    <td className="py-1 px-2">{doc.filename}</td>
+                    <td className="py-1 px-2">{doc.document_id}</td>
                     <td className="py-1 px-2 capitalize">
                       <span
                         className={`px-2 py-1 rounded text-xs font-bold
-                          ${doc.status === "completed"
-                            ? "bg-green-100 text-green-700"
-                            : doc.status === "processing"
-                            ? "bg-yellow-100 text-yellow-700"
-                            : doc.status === "failed"
-                            ? "bg-red-100 text-red-700"
-                            : "bg-gray-100 text-gray-700"
+                          ${
+                            doc.status === "completed"
+                              ? "bg-green-100 text-green-700"
+                              : doc.status === "processing"
+                              ? "bg-yellow-100 text-yellow-700"
+                              : doc.status === "failed"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-gray-100 text-gray-700"
                           }`}
                       >
                         {doc.status}
@@ -315,32 +284,56 @@ export default function DocumentsPage() {
         </div>
       </div>
 
-      {/* Preview Modal remains in the code for future features! */}
+      {/* Preview Modal */}
       {(previewUrl || previewError) && (
         <div
           className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50"
           onClick={closePreview}
         >
-          <div className="bg-white rounded-lg p-4 max-w-2xl max-h-[80vh] overflow-auto relative" onClick={e => e.stopPropagation()}>
-            <button className="absolute top-2 right-2 text-xl hover:text-red-500" onClick={closePreview}>×</button>
+          <div
+            className="bg-white rounded-lg p-4 max-w-2xl max-h-[80vh] overflow-auto relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              className="absolute top-2 right-2 text-xl hover:text-red-500"
+              onClick={closePreview}
+            >
+              ×
+            </button>
             {previewError ? (
               <div className="text-red-500 font-bold mb-2">{previewError}</div>
-            ) : previewUrl && (
-              <>
-                <div className="mb-2 text-green-800 font-bold">{previewUrl.name}</div>
-                {previewUrl.type.startsWith("image/") ? (
-                  <img src={previewUrl.url} alt="Preview"
-                    className="max-w-full max-h-[70vh]"
-                    style={{ height: 'auto', width: '100%' }}
-                  />
-                ) : previewUrl.type === "application/pdf" ? (
-                  <embed src={previewUrl.url} type="application/pdf" width="600" height="500" />
-                ) : (
-                  <a href={previewUrl.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
-                    Open file in new tab
-                  </a>
-                )}
-              </>
+            ) : (
+              previewUrl && (
+                <>
+                  <div className="mb-2 text-green-800 font-bold">
+                    {previewUrl.name}
+                  </div>
+                  {previewUrl.type.startsWith("image/") ? (
+                    <img
+                      src={previewUrl.url}
+                      alt="Preview"
+                      className="max-w-full max-h-[70vh]"
+                      style={{ height: "auto", width: "100%" }}
+                    />
+                  ) : previewUrl.type === "application/pdf" ? (
+                    <embed
+                      src={previewUrl.url}
+                      type="application/pdf"
+                      width="600"
+                      height="500"
+                    />
+                  ) : (
+                    <a
+                      href={previewUrl.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 underline"
+                    >
+                      Open file in new tab
+                    </a>
+                  )}
+                </>
+              )
             )}
           </div>
         </div>
@@ -348,15 +341,3 @@ export default function DocumentsPage() {
     </div>
   );
 }
-
-/*
-Summary of changes and fixes in this file:
-
-- Only allowed upload of PDF, PNG, JPG/JPEG files (extension check in handleUpload)
-- Used backend response directly for document state after upload
-- Polls document status and updates UI accordingly
-- Simplified "Your Uploaded Documents" table to only show File Name, Document ID, and Status
-- Removed delete button and delete function per requirements
-- Preview modal and related logic kept for future features
-- All other metadata fields and upload logic preserved
-*/
