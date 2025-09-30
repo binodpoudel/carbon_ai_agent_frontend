@@ -264,9 +264,9 @@ export default function DocumentsPage() {
                       <span
                         className={`px-2 py-1 rounded text-xs font-bold
                           ${
-                            doc.status === "completed"
+                            doc.status === "uploaded"
                               ? "bg-green-100 text-green-700"
-                              : doc.status === "processing"
+                              : doc.status === "in-progress"
                               ? "bg-yellow-100 text-yellow-700"
                               : doc.status === "failed"
                               ? "bg-red-100 text-red-700"
