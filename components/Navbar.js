@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 
-// Modern, responsive Navbar with Register Company modal and correct payload
+// A modern, responsive Navbar with a Register Company modal.
 export default function Navbar({ onRegisterCompany }) {
   const [showModal, setShowModal] = useState(false);
-  const [company, setCompany] = useState(""); // Input for company name
-  const [region, setRegion] = useState("US"); // Input for company region
-  // You can keep country in the UI if desired, but DO NOT send to backend
-  const [country, setCountry] = useState(""); // Optional country, not sent to backend!
+  const [company, setCompany] = useState("");
+  const [region, setRegion] = useState("US");
+  const [country, setCountry] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -18,14 +17,13 @@ export default function Navbar({ onRegisterCompany }) {
     setError("");
     setSuccess("");
     try {
-      // NOTE: Only send 'name' and 'region' in the payload, not 'company' nor 'country'
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000"}/company/create`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ name: company, region }), // <-- FIXED LINE
+          body: JSON.stringify({ company, region, country }),
         }
       );
       if (!res.ok) throw new Error("Failed to register company");
@@ -48,7 +46,7 @@ export default function Navbar({ onRegisterCompany }) {
         <div className="flex items-center gap-2">
           <span className="text-2xl" aria-label="leaf" role="img">🌿</span>
           <span className="text-2xl font-bold text-white tracking-wide">
-            Carbon Agents
+            Omdena Carbon Agents AI
           </span>
         </div>
         <div>
@@ -106,10 +104,9 @@ export default function Navbar({ onRegisterCompany }) {
                   <option value="APAC">APAC</option>
                 </select>
               </div>
-              {/* Country field is optional and NOT sent to backend */}
               <div>
                 <label className="block font-medium mb-1 text-green-900">
-                  Country (optional, not sent to backend)
+                  Country (optional)
                 </label>
                 <input
                   className="border border-green-300 rounded px-2 py-1 w-full"
